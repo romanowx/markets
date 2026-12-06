@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LuminaVault — Приватная галерея без сжатия</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            vault: {
+              bg: '#090D16',
+              surface: '#111827',
+              card: '#161F30',
+              border: '#232F46',
+              accent: '#6366F1',
+              accentHover: '#4F46E5',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090D16;
+      color: #F1F5F9;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #090D16; }
+    ::-webkit-scrollbar-thumb { background: #232F46; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    .drop-active {
+      border-color: #6366F1 !important;
+      background-color: rgba(99, 102, 241, 0.1) !important;
+    }
+    .media-card:hover .media-overlay {
+      opacity: 1;
+    }
+    .zoomed-image {
+      cursor: zoom-out;
+      max-width: none !important;
+      max-height: none !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- AUTH VIEW -->
+  <main id="authView" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md bg-vault-surface border border-vault-border rounded-2xl shadow-2xl overflow-hidden">
+      <div class="p-6 sm:p-8">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <i data-lucide="shield-check" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-white">LuminaVault</h1>
+            <p class="text-xs text-slate-400">Приватная галерея без потери качества</p>
+          </div>
+        </div>
+
+        <!-- Server Sync Config Bar -->
+        <div class="mb-4 p-3 rounded-xl bg-vault-bg border border-vault-border flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="cloud" class="w-3.5 h-3.5 text-indigo-400"></i>
+              <span id="serverModeLabel">Локальный режим (это устройство)</span>
+            </p>
+            <p id="serverUrlDisplay" class="text-[10px] text-slate-500 truncate hidden"></p>
+          </div>
+          <button type="button" id="btnConfigServer" class="px-2.5 py-1 rounded-lg bg-vault-card hover:bg-slate-800 border border-vault-border text-[11px] font-medium text-indigo-300 shrink-0 transition-colors">
+            Сервер БД
+          </button>
+        </div>
+
+        <!-- Auth Tabs -->
+        <div class="grid grid-cols-2 gap-1 p-1 bg-vault-bg rounded-xl border border-vault-border mb-6">
+          <button type="button" id="tabLogin" class="py-2 text-sm font-medium rounded-lg transition-colors bg-vault-card text-white shadow-sm">
+            Вход
+          </button>
+          <button type="button" id="tabRegister" class="py-2 text-sm font-medium rounded-lg transition-colors text-slate-400 hover:text-white">
+            Регистрация
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="space-y-4">
+          <div>
+            <label for="loginUsername" class="block text-xs font-medium text-slate-300 mb-1.5">Логин</label>
+            <input id="loginUsername" type="text" required autocomplete="username" placeholder="например, alex"
+              class="w-full px-3.5 py-2.5 bg-vault-bg border border-vault-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors" />
+          </div>
+          <div>
+            <label for="loginPassword" class="block text-xs font-medium text-slate-300 mb-1.5">Пароль</label>
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 bg-vault-bg border border-vault-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors" />
+          </div>
+          <p id="loginError" class="text-xs text-rose-400 hidden"></p>
+          <button type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            Войти в свою галерею
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="space-y-4 hidden">
+          <div>
+            <label for="regName" class="block text-xs font-medium text-slate-300 mb-1.5">Имя</label>
+            <input id="regName" type="text" required placeholder="Александр"
+              class="w-full px-3.5 py-2.5 bg-vault-bg border border-vault-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors" />
+          </div>
+          <div>
+            <label for="regUsername" class="block text-xs font-medium text-slate-300 mb-1.5">Логин (уникальный)</label>
+            <input id="regUsername" type="text" required autocomplete="username" placeholder="alex"
+              class="w-full px-3.5 py-2.5 bg-vault-bg border border-vault-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors" />
+          </div>
+          <div>
+            <label for="regPassword" class="block text-xs font-medium text-slate-300 mb-1.5">Пароль</label>
+            <input id="regPassword" type="password" required minlength="4" autocomplete="new-password" placeholder="Минимум 4 символа"
+              class="w-full px-3.5 py-2.5 bg-vault-bg border border-vault-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors" />
+          </div>
+          <p id="registerError" class="text-xs text-rose-400 hidden"></p>
+          <button type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            Создать приватный аккаунт
+          </button>
+        </form>
+
+        <!-- Existing Accounts Quick Hint (if any) -->
+        <div id="savedUsersBox" class="mt-6 pt-5 border-t border-vault-border hidden">
+          <p class="text-xs text-slate-400 mb-2">Зарегистрированные аккаунты на этом устройстве:</p>
+          <div id="savedUsersList" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-vault-border/60 flex items-start gap-2.5 text-xs text-slate-400">
+          <i data-lucide="lock" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+          <span>У каждого пользователя изолированное хранилище. Фото и видео сохраняются в оригинальном качестве (1:1 без сжатия).</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- GALLERY VIEW -->
+  <div id="galleryView" class="hidden flex-1 flex flex-col">
+    <!-- Top Navbar -->
+    <header class="sticky top-0 z-30 bg-vault-bg/85 backdrop-blur-md border-b border-vault-border">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-white tracking-tight truncate">LuminaVault</span>
+              <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <i data-lucide="sparkles" class="w-3 h-3"></i> Без сжатия
+              </span>
+            </div>
+            <p id="storageStats" class="text-[11px] text-slate-400 truncate">Загрузка...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button type="button" id="btnSyncNow" title="Синхронизировать галерею с сервером" class="hidden px-3 py-2 bg-vault-surface hover:bg-vault-card border border-vault-border text-indigo-300 text-xs font-medium rounded-xl transition-colors flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Синхронизация</span>
+          </button>
+          <button type="button" id="btnLinkFolder" title="Подключить папку на диске или облачный диск без квоты браузера" class="px-3 py-2 bg-vault-surface hover:bg-vault-card border border-vault-border text-slate-200 text-xs font-medium rounded-xl transition-colors flex items-center gap-1.5">
+            <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-400"></i>
+            <span class="hidden sm:inline" id="folderBtnLabel">Папка диска</span>
+          </button>
+          <button type="button" id="btnUploadTop" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 shadow-sm">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span>Загрузить</span>
+          </button>
+
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 bg-vault-surface border border-vault-border rounded-xl">
+            <div class="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-xs font-bold" id="userAvatarLetter">U</div>
+            <span id="userDisplayName" class="text-xs font-medium text-slate-200 max-w-[120px] truncate">Пользователь</span>
+          </div>
+
+          <button type="button" id="btnLogout" title="Выйти и заблокировать галерею" class="p-2 sm:px-3 sm:py-2 bg-vault-surface hover:bg-vault-card border border-vault-border text-slate-300 hover:text-white rounded-xl transition-colors flex items-center gap-1.5 text-xs font-medium">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Выйти</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+      <!-- Hidden File Input -->
+      <input id="fileInput" type="file" multiple accept="image/*,video/*" class="hidden" />
+
+      <!-- Dropzone Banner -->
+      <section id="dropZone" class="border-2 border-dashed border-vault-border hover:border-indigo-500/60 bg-vault-surface/50 rounded-2xl p-6 sm:p-8 text-center transition-all cursor-pointer">
+        <div class="max-w-lg mx-auto flex flex-col items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+            <i data-lucide="cloud-upload" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h2 class="text-base sm:text-lg font-semibold text-white">Перетащите фото и видео сюда</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+              Любой размер файла и 100% оригинальное качество без перекодирования. Доступ только под вашим аккаунтом.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2 mt-1">
+            <button type="button" id="btnChooseFiles" class="px-4 py-2 bg-vault-card hover:bg-slate-800 border border-vault-border text-xs font-medium text-slate-200 rounded-xl transition-colors">
+              Выбрать файлы с устройства
+            </button>
+            <select id="uploadAlbumSelect" class="px-3 py-2 bg-vault-bg border border-vault-border text-xs text-slate-200 rounded-xl focus:outline-none focus:border-indigo-500">
+              <option value="">Загружать: Без альбома</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Upload Progress -->
+        <div id="uploadProgressWrap" class="hidden max-w-md mx-auto mt-5 text-left">
+          <div class="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+            <span id="uploadProgressText">Сохранение оригиналов...</span>
+            <span id="uploadProgressPct">0%</span>
+          </div>
+          <div class="w-full h-2 bg-vault-bg rounded-full overflow-hidden border border-vault-border">
+            <div id="uploadProgressBar" class="h-full bg-indigo-500 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Albums Bar -->
+      <section class="flex flex-wrap items-center gap-2 bg-vault-surface/60 border border-vault-border rounded-2xl p-3">
+        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-300 mr-1">
+          <i data-lucide="folder" class="w-4 h-4 text-indigo-400"></i>
+          <span>Альбомы:</span>
+        </div>
+        <div id="albumsList" class="flex flex-wrap items-center gap-1.5 flex-1"></div>
+        <button type="button" id="btnNewAlbum" class="px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0">
+          <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+          <span>Новый альбом</span>
+        </button>
+      </section>
+
+      <!-- Filters & Controls Toolbar -->
+      <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Filter Tabs -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+          <button type="button" data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors bg-indigo-600 text-white whitespace-nowrap">
+            Все (<span id="countAll">0</span>)
+          </button>
+          <button type="button" data-filter="image" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors bg-vault-surface text-slate-300 hover:text-white border border-vault-border whitespace-nowrap">
+            Фото (<span id="countImages">0</span>)
+          </button>
+          <button type="button" data-filter="video" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors bg-vault-surface text-slate-300 hover:text-white border border-vault-border whitespace-nowrap">
+            Видео (<span id="countVideos">0</span>)
+          </button>
+          <button type="button" data-filter="favorite" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors bg-vault-surface text-slate-300 hover:text-white border border-vault-border whitespace-nowrap">
+            Избранное (<span id="countFavs">0</span>)
+          </button>
+        </div>
+
+        <!-- Search, Sort, View Mode -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <div class="relative flex-1 sm:w-56">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="searchInput" type="text" placeholder="Поиск по названию..."
+              class="w-full pl-9 pr-3 py-1.5 bg-vault-surface border border-vault-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <select id="sortSelect" class="px-3 py-1.5 bg-vault-surface border border-vault-border rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="newest">Сначала новые</option>
+            <option value="oldest">Сначала старые</option>
+            <option value="largest">По размеру (убыв.)</option>
+            <option value="name">По имени (А–Я)</option>
+          </select>
+
+          <div class="flex items-center bg-vault-surface border border-vault-border rounded-xl p-0.5">
+            <button type="button" id="btnViewGrid" title="Сетка" class="p-1.5 rounded-lg bg-vault-card text-white">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="btnViewList" title="Список" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+              <i data-lucide="list" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Empty State -->
+      <section id="emptyState" class="hidden py-16 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-vault-surface border border-vault-border flex items-center justify-center text-slate-500 mb-3">
+          <i data-lucide="images" class="w-7 h-7"></i>
+        </div>
+        <h3 class="text-base font-semibold text-slate-200">В вашей галерее пока пусто</h3>
+        <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          Загрузите фотографии или видео — они будут доступны только вам и сохранятся в исходном разрешении без сжатия.
+        </p>
+      </section>
+
+      <!-- Gallery Grid / List -->
+      <section id="galleryContainer" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></section>
+
+    </div>
+  </div>
+
+  <!-- LIGHTBOX MODAL -->
+  <div id="lightboxModal" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-sm hidden flex flex-col">
+    <!-- Lightbox Header -->
+    <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/10 bg-black/60">
+      <div class="min-w-0 pr-4">
+        <h3 id="lbTitle" class="text-sm font-semibold text-white truncate">filename.jpg</h3>
+        <p id="lbMeta" class="text-xs text-slate-400 truncate">4000 × 3000 • 12.4 МБ • Оригинал без сжатия</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <select id="lbAlbumSelect" title="Альбом" class="hidden sm:block px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs text-white focus:outline-none">
+          <option value="" class="bg-vault-surface text-white">Без альбома</option>
+        </select>
+        <button type="button" id="lbZoomBtn" title="Масштаб 100%" class="hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
+          <i data-lucide="zoom-in" class="w-4 h-4"></i>
+        </button>
+        <button type="button" id="lbFavBtn" title="В избранное" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
+          <i data-lucide="heart" class="w-4 h-4"></i>
+        </button>
+        <a id="lbDownloadBtn" download="" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Скачать оригинал</span>
+        </a>
+        <button type="button" id="lbDeleteBtn" title="Удалить" class="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 transition-colors">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+        <button type="button" id="lbCloseBtn" title="Закрыть (Esc)" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Lightbox Stage -->
+    <div class="relative flex-1 flex items-center justify-center overflow-auto p-4">
+      <button type="button" id="lbPrevBtn" title="Предыдущий (←)" class="fixed left-3 sm:left-5 top-1/2 -translate-y-1/2 z-10 p-2.5 rounded-full bg-black/60 hover:bg-black/90 border border-white/15 text-white transition-colors">
+        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+      </button>
+
+      <div id="lbMediaWrap" class="flex items-center justify-center max-w-full max-h-full"></div>
+
+      <button type="button" id="lbNextBtn" title="Следующий (→)" class="fixed right-3 sm:right-5 top-1/2 -translate-y-1/2 z-10 p-2.5 rounded-full bg-black/60 hover:bg-black/90 border border-white/15 text-white transition-colors">
+        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- CREATE ALBUM MODAL -->
+  <div id="albumModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <form id="albumForm" class="w-full max-w-sm bg-vault-surface border border-vault-border rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+          <i data-lucide="folder-plus" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-white">Новый альбом</h3>
+          <p class="text-xs text-slate-400">Создайте личный альбом для сортировки</p>
+        </div>
+      </div>
+      <input id="albumNameInput" type="text" required maxlength="40" placeholder="Например: Отпуск 2026"
+        class="w-full px-3.5 py-2.5 bg-vault-bg border border-vault-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 mb-5" />
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="albumCancelBtn" class="px-4 py-2 rounded-xl bg-vault-card hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors">
+          Отмена
+        </button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors">
+          Создать
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- SERVER CONFIG MODAL -->
+  <div id="serverModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <form id="serverForm" class="w-full max-w-md bg-vault-surface border border-vault-border rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+          <i data-lucide="server" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-white">Сервер синхронизации (БД)</h3>
+          <p class="text-xs text-slate-400">Для входа в аккаунт и синхронизации с разных устройств</p>
+        </div>
+      </div>
+      <label for="serverUrlInput" class="block text-xs font-medium text-slate-300 mb-1.5">URL вашего сервера (https://...)</label>
+      <input id="serverUrlInput" type="url" placeholder="https://my-luminavault.onrender.com"
+        class="w-full px-3.5 py-2.5 bg-vault-bg border border-vault-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 mb-3" />
+      <p class="text-[11px] text-slate-400 mb-5">
+        Оставьте поле пустым для локального режима. Чтобы получить свой сервер с базой данных, разверните архив <code class="text-indigo-300">luminavault-server.zip</code>.
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="serverResetBtn" class="px-3.5 py-2 rounded-xl bg-vault-bg hover:bg-vault-card border border-vault-border text-xs font-medium text-slate-300 transition-colors mr-auto">
+          Локальный режим
+        </button>
+        <button type="button" id="serverCancelBtn" class="px-4 py-2 rounded-xl bg-vault-card hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors">
+          Отмена
+        </button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors">
+          Подключить
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- DELETE CONFIRM MODAL -->
+  <div id="confirmModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-vault-surface border border-vault-border rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-white">Удалить файл?</h3>
+          <p class="text-xs text-slate-400">Это действие нельзя отменить.</p>
+        </div>
+      </div>
+      <p id="confirmFileName" class="text-xs text-slate-300 bg-vault-bg border border-vault-border rounded-xl p-3 mb-5 truncate"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-vault-card hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors">
+          Отмена
+        </button>
+        <button type="button" id="confirmDeleteBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition-colors">
+          Удалить навсегда
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Storage & DB Constants ---
+      const USERS_KEY = 'luminavault_users_v1';
+      const SESSION_KEY = 'luminavault_session_v1';
+      const ALBUMS_KEY = 'luminavault_albums_v1';
+      const SERVER_URL_KEY = 'luminavault_server_url_v1';
+      const SERVER_TOKEN_KEY = 'luminavault_server_token_v1';
+      const DEFAULT_SERVER_MODE = 'same-origin';
+      const DB_NAME = 'LuminaVaultDB_v1';
+      const DB_VERSION = 1;
+      const STORE_NAME = 'media_items';
+
+      // --- App State ---
+      let db = null;
+      let dirHandle = null;
+      let isPersistentStorage = false;
+      let serverUrl = DEFAULT_SERVER_MODE === 'same-origin' ? '' : lsGet(SERVER_URL_KEY, '');
+      let useServer = DEFAULT_SERVER_MODE === 'same-origin' || Boolean(serverUrl);
+      let authToken = lsGet(SERVER_TOKEN_KEY, '');
+      let currentUser = null;
+      let userMedia = [];
+      let userAlbums = [];
+      let activeAlbum = 'all';
+      let activeFilter = 'all';
+      let searchQuery = '';
+      let sortBy = 'newest';
+      let viewMode = 'grid';
+      let lightboxItemId = null;
+      let pendingDeleteId = null;
+      let isZoomed = false;
+
+      // --- Safe localStorage helpers ---
+      function lsGet(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function lsSet(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch (e) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+
+      function apiBase() {
+        if (DEFAULT_SERVER_MODE === 'same-origin') return '';
+        return (serverUrl || '').replace(/\/+$/, '');
+      }
+
+      async function apiFetch(path, opts = {}) {
+        const headers = Object.assign({}, opts.headers || {});
+        if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+        if (!(opts.body instanceof FormData) && !headers['Content-Type']) {
+          headers['Content-Type'] = 'application/json';
+        }
+        const res = await fetch(apiBase() + path, { ...opts, headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Ошибка сервера');
+        return data;
+      }
+
+      function updateServerModeUI() {
+        const label = document.getElementById('serverModeLabel');
+        const urlDisp = document.getElementById('serverUrlDisplay');
+        const syncBtn = document.getElementById('btnSyncNow');
+        const folderBtn = document.getElementById('btnLinkFolder');
+        if (useServer) {
+          label.textContent = 'Сервер БД (синхронизация между устройствами)';
+          urlDisp.textContent = DEFAULT_SERVER_MODE === 'same-origin' ? window.location.origin : serverUrl;
+          urlDisp.classList.remove('hidden');
+          savedUsersBox.classList.add('hidden');
+          if (syncBtn) syncBtn.classList.remove('hidden');
+          if (folderBtn) folderBtn.classList.add('hidden');
+        } else {
+          label.textContent = 'Локальный режим (это устройство)';
+          urlDisp.classList.add('hidden');
+          if (syncBtn) syncBtn.classList.add('hidden');
+          if (folderBtn) folderBtn.classList.remove('hidden');
+          renderSavedUsers();
+        }
+      }
+
+      // --- Crypto Helpers (PBKDF2 with fallback) ---
+      function toHex(buffer) {
+        return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      function randomSalt() {
+        const arr = new Uint8Array(16);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(arr);
+        } else {
+          for (let i = 0; i < 16; i++) arr[i] = Math.floor(Math.random() * 256);
+        }
+        return toHex(arr);
+      }
+      async function hashPassword(password, salt) {
+        if (window.crypto && window.crypto.subtle) {
+          const enc = new TextEncoder();
+          const keyMat = await window.crypto.subtle.importKey(
+            'raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveBits']
+          );
+          const bits = await window.crypto.subtle.deriveBits(
+            { name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' },
+            keyMat, 256
+          );
+          return toHex(bits);
+        }
+        let h = 2166136261;
+        const str = salt + ':' + password;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+        }
+        return (h >>> 0).toString(16);
+      }
+
+      // --- IndexedDB Setup ---
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains(STORE_NAME)) {
+              const store = database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+              store.createIndex('by_owner', 'ownerId', { unique: false });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbGetUserMedia(ownerId) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const store = tx.objectStore(STORE_NAME);
+          const idx = store.index('by_owner');
+          const req = idx.getAll(ownerId);
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbPutMedia(record) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.put(record);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbDeleteMedia(id) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          const store = tx.objectStore(STORE_NAME);
+          const req = store.delete(id);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      // --- Formatting Helpers ---
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 Б';
+        const k = 1024;
+        const sizes = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+      }
+
+      function formatDuration(sec) {
+        if (!sec || !isFinite(sec)) return '';
+        const s = Math.floor(sec);
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const rem = s % 60;
+        if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        return `${m}:${String(rem).padStart(2, '0')}`;
+      }
+
+      function formatDate(ts) {
+        return new Date(ts).toLocaleDateString('ru-RU', {
+          day: '2-digit', month: 'short', year: 'numeric'
+        });
+      }
+
+      // --- Toast Notification ---
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-950/90 border-rose-500/40 text-rose-200'
+          : type === 'success'
+            ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+            : 'bg-vault-card/95 border-vault-border text-slate-100';
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2.5 backdrop-blur-md transition-all ${colors}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 250);
+        }, 3200);
+      }
+
+      // --- DOM Elements ---
+      const authView = document.getElementById('authView');
+      const galleryView = document.getElementById('galleryView');
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const loginError = document.getElementById('loginError');
+      const registerError = document.getElementById('registerError');
+      const savedUsersBox = document.getElementById('savedUsersBox');
+      const savedUsersList = document.getElementById('savedUsersList');
+
+      const fileInput = document.getElementById('fileInput');
+      const dropZone = document.getElementById('dropZone');
+      const uploadProgressWrap = document.getElementById('uploadProgressWrap');
+      const uploadProgressText = document.getElementById('uploadProgressText');
+      const uploadProgressPct = document.getElementById('uploadProgressPct');
+      const uploadProgressBar = document.getElementById('uploadProgressBar');
+
+      const galleryContainer = document.getElementById('galleryContainer');
+      const emptyState = document.getElementById('emptyState');
+      const searchInput = document.getElementById('searchInput');
+      const sortSelect = document.getElementById('sortSelect');
+      const btnViewGrid = document.getElementById('btnViewGrid');
+      const btnViewList = document.getElementById('btnViewList');
+
+      // --- Auth UI Logic ---
+      function switchAuthTab(mode) {
+        loginError.classList.add('hidden');
+        registerError.classList.add('hidden');
+        if (mode === 'login') {
+          tabLogin.className = 'py-2 text-sm font-medium rounded-lg transition-colors bg-vault-card text-white shadow-sm';
+          tabRegister.className = 'py-2 text-sm font-medium rounded-lg transition-colors text-slate-400 hover:text-white';
+          loginForm.classList.remove('hidden');
+          registerForm.classList.add('hidden');
+        } else {
+          tabRegister.className = 'py-2 text-sm font-medium rounded-lg transition-colors bg-vault-card text-white shadow-sm';
+          tabLogin.className = 'py-2 text-sm font-medium rounded-lg transition-colors text-slate-400 hover:text-white';
+          registerForm.classList.remove('hidden');
+          loginForm.classList.add('hidden');
+        }
+      }
+
+      function renderSavedUsers() {
+        const users = lsGet(USERS_KEY, []);
+        if (!users.length) {
+          savedUsersBox.classList.add('hidden');
+          return;
+        }
+        savedUsersBox.classList.remove('hidden');
+        savedUsersList.innerHTML = '';
+        users.forEach(u => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2.5 py-1 rounded-lg bg-vault-bg hover:bg-vault-card border border-vault-border text-xs text-slate-300 hover:text-white transition-colors';
+          btn.textContent = `@${u.username}`;
+          btn.addEventListener('click', () => {
+            switchAuthTab('login');
+            document.getElementById('loginUsername').value = u.username;
+            document.getElementById('loginPassword').focus();
+          });
+          savedUsersList.appendChild(btn);
+        });
+      }
+
+      tabLogin.addEventListener('click', () => switchAuthTab('login'));
+      tabRegister.addEventListener('click', () => switchAuthTab('register'));
+
+      registerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        registerError.classList.add('hidden');
+        const name = document.getElementById('regName').value.trim();
+        const username = document.getElementById('regUsername').value.trim().toLowerCase();
+        const password = document.getElementById('regPassword').value;
+
+        if (!name || !username || password.length < 4) {
+          registerError.textContent = 'Заполните все поля (пароль от 4 символов).';
+          registerError.classList.remove('hidden');
+          return;
+        }
+
+        if (useServer) {
+          try {
+            const data = await apiFetch('/api/auth/register', {
+              method: 'POST',
+              body: JSON.stringify({ name, username, password })
+            });
+            authToken = data.token;
+            lsSet(SERVER_TOKEN_KEY, authToken);
+            registerForm.reset();
+            await enterGallery(data.user);
+            showToast(`Аккаунт @${data.user.username} сохранён в базе данных.`, 'success');
+          } catch (err) {
+            registerError.textContent = err.message || 'Не удалось подключиться к серверу.';
+            registerError.classList.remove('hidden');
+          }
+          return;
+        }
+
+        const users = lsGet(USERS_KEY, []);
+        if (users.some(u => u.username === username)) {
+          registerError.textContent = 'Пользователь с таким логином уже существует.';
+          registerError.classList.remove('hidden');
+          return;
+        }
+
+        const salt = randomSalt();
+        const hash = await hashPassword(password, salt);
+        const newUser = {
+          id: 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+          name,
+          username,
+          salt,
+          hash,
+          createdAt: Date.now()
+        };
+        users.push(newUser);
+        lsSet(USERS_KEY, users);
+        registerForm.reset();
+        await enterGallery(newUser);
+        showToast(`Аккаунт @${newUser.username} создан. Ваша галерея изолирована.`, 'success');
+      });
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginError.classList.add('hidden');
+        const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+
+        if (useServer) {
+          try {
+            const data = await apiFetch('/api/auth/login', {
+              method: 'POST',
+              body: JSON.stringify({ username, password })
+            });
+            authToken = data.token;
+            lsSet(SERVER_TOKEN_KEY, authToken);
+            loginForm.reset();
+            await enterGallery(data.user);
+            showToast('Галерея синхронизирована с сервером', 'success');
+          } catch (err) {
+            loginError.textContent = err.message || 'Неверный логин или пароль.';
+            loginError.classList.remove('hidden');
+          }
+          return;
+        }
+
+        const users = lsGet(USERS_KEY, []);
+        const found = users.find(u => u.username === username);
+        if (!found) {
+          loginError.textContent = 'Неверный логин или пароль.';
+          loginError.classList.remove('hidden');
+          return;
+        }
+        const hash = await hashPassword(password, found.salt);
+        if (hash !== found.hash) {
+          loginError.textContent = 'Неверный логин или пароль.';
+          loginError.classList.remove('hidden');
+          return;
+        }
+        loginForm.reset();
+        await enterGallery(found);
+      });
+
+      async function requestPersistentStorage() {
+        try {
+          if (navigator.storage && navigator.storage.persist) {
+            isPersistentStorage = await navigator.storage.persist();
+          }
+        } catch (e) {}
+      }
+
+      async function getUserDirHandle() {
+        if (!dirHandle || !currentUser) return null;
+        return await dirHandle.getDirectoryHandle('vault_' + currentUser.username, { create: true });
+      }
+
+      async function enterGallery(user) {
+        currentUser = user;
+        lsSet(SESSION_KEY, { userId: user.id });
+        document.getElementById('userDisplayName').textContent = user.name;
+        document.getElementById('userAvatarLetter').textContent = (user.name[0] || 'U').toUpperCase();
+        authView.classList.add('hidden');
+        galleryView.classList.remove('hidden');
+        updateServerModeUI();
+        if (!useServer) await requestPersistentStorage();
+        await loadUserAlbums();
+        await loadUserMedia();
+        lucide.createIcons();
+      }
+
+      function logout() {
+        userMedia.forEach(item => {
+          if (item.url && !item.fromServer) URL.revokeObjectURL(item.url);
+        });
+        userMedia = [];
+        userAlbums = [];
+        activeAlbum = 'all';
+        dirHandle = null;
+        authToken = '';
+        lsSet(SERVER_TOKEN_KEY, '');
+        document.getElementById('folderBtnLabel').textContent = 'Папка диска';
+        currentUser = null;
+        lsSet(SESSION_KEY, null);
+        closeLightbox();
+        galleryView.classList.add('hidden');
+        authView.classList.remove('hidden');
+        updateServerModeUI();
+        showToast('Галерея заблокирована');
+      }
+
+      document.getElementById('btnLogout').addEventListener('click', logout);
+
+      // --- Load & Manage Media ---
+      async function loadDirMedia() {
+        const uDir = await getUserDirHandle();
+        if (!uDir) return [];
+        let metaMap = {};
+        try {
+          const metaFile = await uDir.getFileHandle('.luminavault_meta.json');
+          const txt = await (await metaFile.getFile()).text();
+          metaMap = JSON.parse(txt || '{}');
+        } catch (e) {}
+
+        const list = [];
+        for await (const entry of uDir.values()) {
+          if (entry.kind !== 'file' || entry.name === '.luminavault_meta.json') continue;
+          const file = await entry.getFile();
+          if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) continue;
+          const m = metaMap[entry.name] || {};
+          list.push({
+            id: m.id || ('dir_' + entry.name),
+            ownerId: currentUser.id,
+            name: entry.name,
+            kind: file.type.startsWith('video/') ? 'video' : 'image',
+            mimeType: file.type,
+            size: file.size,
+            width: m.width || 0,
+            height: m.height || 0,
+            duration: m.duration || 0,
+            createdAt: m.createdAt || file.lastModified || Date.now(),
+            favorite: Boolean(m.favorite),
+            albumId: m.albumId || '',
+            blob: file,
+            fromDir: true
+          });
+        }
+        return list;
+      }
+
+      async function saveDirMeta() {
+        const uDir = await getUserDirHandle();
+        if (!uDir) return;
+        const metaMap = {};
+        userMedia.filter(m => m.fromDir).forEach(m => {
+          metaMap[m.name] = {
+            id: m.id, width: m.width, height: m.height, duration: m.duration,
+            createdAt: m.createdAt, favorite: m.favorite, albumId: m.albumId
+          };
+        });
+        const fh = await uDir.getFileHandle('.luminavault_meta.json', { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(JSON.stringify(metaMap));
+        await writable.close();
+      }
+
+      async function loadUserMedia() {
+        if (!currentUser) return;
+        userMedia.forEach(item => { if (item.url && !item.fromServer) URL.revokeObjectURL(item.url); });
+        if (useServer) {
+          try {
+            const rows = await apiFetch('/api/media');
+            const tok = encodeURIComponent(authToken);
+            userMedia = rows.map(rec => ({
+              ...rec,
+              fromServer: true,
+              url: `${apiBase()}/api/media/${rec.id}/file?token=${tok}`,
+              downloadUrl: `${apiBase()}/api/media/${rec.id}/file?download=1&token=${tok}`
+            }));
+          } catch (err) {
+            showToast('Ошибка синхронизации с сервером', 'error');
+            userMedia = [];
+          }
+        } else {
+          const records = dirHandle ? await loadDirMedia() : await dbGetUserMedia(currentUser.id);
+          userMedia = records.map(rec => ({
+            ...rec,
+            url: URL.createObjectURL(rec.blob)
+          }));
+        }
+        updateStatsAndCounts();
+        renderGallery();
+      }
+
+      async function updateStatsAndCounts() {
+        const totalBytes = userMedia.reduce((acc, m) => acc + (m.size || 0), 0);
+        const imgCount = userMedia.filter(m => m.kind === 'image').length;
+        const vidCount = userMedia.filter(m => m.kind === 'video').length;
+        const favCount = userMedia.filter(m => m.favorite).length;
+
+        document.getElementById('countAll').textContent = userMedia.length;
+        document.getElementById('countImages').textContent = imgCount;
+        document.getElementById('countVideos').textContent = vidCount;
+        document.getElementById('countFavs').textContent = favCount;
+
+        let modeLabel = useServer
+          ? 'Синхронизация с сервером (БД)'
+          : (dirHandle
+            ? 'Папка на диске (без квоты браузера)'
+            : (isPersistentStorage ? 'Постоянное хранилище (макс. квота)' : 'Локальное хранилище браузера'));
+        document.getElementById('storageStats').textContent = `${userMedia.length} файл(ов) • ${formatBytes(totalBytes)} • ${modeLabel}`;
+        renderAlbumsBar();
+      }
+
+      // --- Lossless File Upload (Original Blob) ---
+      function extractMetadata(file) {
+        return new Promise((resolve) => {
+          const isVideo = file.type.startsWith('video/');
+          const isImage = file.type.startsWith('image/');
+          const tempUrl = URL.createObjectURL(file);
+
+          if (isImage) {
+            const img = new Image();
+            img.onload = () => {
+              URL.revokeObjectURL(tempUrl);
+              resolve({ kind: 'image', width: img.naturalWidth, height: img.naturalHeight, duration: 0 });
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(tempUrl);
+              resolve({ kind: 'image', width: 0, height: 0, duration: 0 });
+            };
+            img.src = tempUrl;
+          } else if (isVideo) {
+            const vid = document.createElement('video');
+            vid.preload = 'metadata';
+            vid.onloadedmetadata = () => {
+              const w = vid.videoWidth || 0;
+              const h = vid.videoHeight || 0;
+              const d = vid.duration || 0;
+              URL.revokeObjectURL(tempUrl);
+              resolve({ kind: 'video', width: w, height: h, duration: d });
+            };
+            vid.onerror = () => {
+              URL.revokeObjectURL(tempUrl);
+              resolve({ kind: 'video', width: 0, height: 0, duration: 0 });
+            };
+            vid.src = tempUrl;
+          } else {
+            URL.revokeObjectURL(tempUrl);
+            resolve(null);
+          }
+        });
+      }
+
+      async function handleFiles(fileList) {
+        if (!currentUser || !fileList || !fileList.length) return;
+        const files = Array.from(fileList).filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
+        if (!files.length) {
+          showToast('Выберите файлы изображений или видео', 'error');
+          return;
+        }
+
+        uploadProgressWrap.classList.remove('hidden');
+        let savedCount = 0;
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const pct = Math.round(((i) / files.length) * 100);
+          uploadProgressText.textContent = `Сохранение оригинала (${i + 1}/${files.length}): ${file.name}`;
+          uploadProgressPct.textContent = `${pct}%`;
+          uploadProgressBar.style.width = `${pct}%`;
+
+          try {
+            const meta = await extractMetadata(file);
+            if (!meta) continue;
+
+            const record = {
+              id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9),
+              ownerId: currentUser.id,
+              name: file.name,
+              kind: meta.kind,
+              mimeType: file.type || (meta.kind === 'video' ? 'video/mp4' : 'image/png'),
+              size: file.size,
+              width: meta.width,
+              height: meta.height,
+              duration: meta.duration,
+              createdAt: Date.now(),
+              favorite: false,
+              albumId: uploadAlbumSelect.value || '',
+              blob: file
+            };
+
+            if (useServer) {
+              const fd = new FormData();
+              fd.append('file', file);
+              fd.append('albumId', uploadAlbumSelect.value || '');
+              fd.append('width', String(meta.width || 0));
+              fd.append('height', String(meta.height || 0));
+              fd.append('duration', String(meta.duration || 0));
+              await apiFetch('/api/media', { method: 'POST', body: fd });
+            } else if (dirHandle) {
+              const uDir = await getUserDirHandle();
+              const fh = await uDir.getFileHandle(file.name, { create: true });
+              const writable = await fh.createWritable();
+              await writable.write(file);
+              await writable.close();
+              userMedia.push(record);
+              await saveDirMeta();
+            } else {
+              await dbPutMedia(record);
+            }
+            savedCount++;
+          } catch (err) {
+            showToast(`Ошибка при сохранении ${file.name}: недостаточно места или формат не поддерживается`, 'error');
+          }
+        }
+
+        uploadProgressBar.style.width = '100%';
+        uploadProgressPct.textContent = '100%';
+        setTimeout(() => {
+          uploadProgressWrap.classList.add('hidden');
+          uploadProgressBar.style.width = '0%';
+        }, 600);
+
+        if (savedCount > 0) {
+          await loadUserMedia();
+          showToast(`Загружено без потери качества: ${savedCount} файл(ов)`, 'success');
+        }
+        fileInput.value = '';
+      }
+
+      document.getElementById('btnUploadTop').addEventListener('click', () => fileInput.click());
+      document.getElementById('btnChooseFiles').addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+      });
+      const uploadAlbumSelect = document.getElementById('uploadAlbumSelect');
+      uploadAlbumSelect.addEventListener('click', (e) => e.stopPropagation());
+      dropZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drop-active');
+      });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drop-active'));
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drop-active');
+        handleFiles(e.dataTransfer.files);
+      });
+
+      // --- Filtering & Sorting ---
+      function getFilteredMedia() {
+        let list = userMedia.filter(item => {
+          if (activeAlbum === 'none' && item.albumId) return false;
+          if (activeAlbum !== 'all' && activeAlbum !== 'none' && item.albumId !== activeAlbum) return false;
+          if (activeFilter === 'image' && item.kind !== 'image') return false;
+          if (activeFilter === 'video' && item.kind !== 'video') return false;
+          if (activeFilter === 'favorite' && !item.favorite) return false;
+          if (searchQuery && !item.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (sortBy === 'newest') return b.createdAt - a.createdAt;
+          if (sortBy === 'oldest') return a.createdAt - b.createdAt;
+          if (sortBy === 'largest') return b.size - a.size;
+          if (sortBy === 'name') return a.name.localeCompare(b.name, 'ru');
+          return 0;
+        });
+        return list;
+      }
+
+      // --- Render Gallery ---
+      function renderGallery() {
+        const items = getFilteredMedia();
+        galleryContainer.innerHTML = '';
+
+        if (!items.length) {
+          emptyState.classList.remove('hidden');
+          return;
+        }
+        emptyState.classList.add('hidden');
+
+        if (viewMode === 'grid') {
+          galleryContainer.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4';
+          items.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'media-card group relative aspect-square bg-vault-card border border-vault-border rounded-2xl overflow-hidden cursor-pointer shadow-sm hover:border-indigo-500/50 transition-all';
+
+            const ext = (item.name.split('.').pop() || item.kind).toUpperCase().slice(0, 5);
+            const resText = item.width && item.height ? `${item.width}×${item.height}` : '';
+
+            card.innerHTML = `
+              ${item.kind === 'image'
+                ? `<img src="${item.url}" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />`
+                : `<video src="${item.url}#t=0.1" muted playsinline preload="metadata" class="w-full h-full object-cover"></video>
+                   <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                     <div class="w-11 h-11 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 flex items-center justify-center text-white">
+                       <i data-lucide="play" class="w-5 h-5 ml-0.5"></i>
+                     </div>
+                   </div>`
+              }
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-black/65 backdrop-blur-sm text-white border border-white/10">${ext}</span>
+                ${item.duration ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-black/65 backdrop-blur-sm text-slate-200 border border-white/10">${formatDuration(item.duration)}</span>` : ''}
+              </div>
+              <button type="button" data-action="fav" class="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/55 backdrop-blur-sm border border-white/10 transition-colors ${item.favorite ? 'text-rose-400' : 'text-white/70 hover:text-white'}">
+                <i data-lucide="heart" class="w-4 h-4 ${item.favorite ? 'fill-current' : ''}"></i>
+              </button>
+              <div class="media-overlay opacity-0 transition-opacity duration-200 absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
+                <p class="text-xs font-medium text-white truncate">${escapeHtml(item.name)}</p>
+                <p class="text-[11px] text-slate-300 mt-0.5">${formatBytes(item.size)}${resText ? ' • ' + resText : ''}</p>
+              </div>
+            `;
+
+            card.addEventListener('click', (e) => {
+              if (e.target.closest('[data-action="fav"]')) {
+                e.stopPropagation();
+                toggleFavorite(item.id);
+                return;
+              }
+              openLightbox(item.id);
+            });
+            galleryContainer.appendChild(card);
+          });
+        } else {
+          galleryContainer.className = 'flex flex-col gap-2.5';
+          items.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-3 p-3 bg-vault-surface border border-vault-border hover:border-indigo-500/40 rounded-2xl cursor-pointer transition-colors';
+            const resText = item.width && item.height ? `${item.width} × ${item.height} px` : 'Оригинал';
+            row.innerHTML = `
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-14 h-14 rounded-xl overflow-hidden bg-vault-bg border border-vault-border shrink-0 relative">
+                  ${item.kind === 'image'
+                    ? `<img src="${item.url}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover" />`
+                    : `<video src="${item.url}#t=0.1" muted playsinline preload="metadata" class="w-full h-full object-cover"></video>`
+                  }
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-white truncate">${escapeHtml(item.name)}</p>
+                  <p class="text-xs text-slate-400 mt-0.5">${formatBytes(item.size)} • ${resText} • ${formatDate(item.createdAt)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="fav" class="p-2 rounded-xl hover:bg-vault-card ${item.favorite ? 'text-rose-400' : 'text-slate-400 hover:text-white'}">
+                  <i data-lucide="heart" class="w-4 h-4 ${item.favorite ? 'fill-current' : ''}"></i>
+                </button>
+                <a href="${item.url}" download="${escapeHtml(item.name)}" data-action="dl" class="p-2 rounded-xl hover:bg-vault-card text-slate-400 hover:text-white">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                </a>
+                <button type="button" data-action="del" class="p-2 rounded-xl hover:bg-rose-500/15 text-slate-400 hover:text-rose-400">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            `;
+            row.addEventListener('click', (e) => {
+              if (e.target.closest('[data-action="fav"]')) {
+                e.stopPropagation();
+                toggleFavorite(item.id);
+              } else if (e.target.closest('[data-action="dl"]')) {
+                e.stopPropagation();
+              } else if (e.target.closest('[data-action="del"]')) {
+                e.stopPropagation();
+                promptDelete(item.id);
+              } else {
+                openLightbox(item.id);
+              }
+            });
+            galleryContainer.appendChild(row);
+          });
+        }
+        lucide.createIcons();
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      async function persistItemChange(item) {
+        if (useServer) {
+          await apiFetch('/api/media/' + item.id, {
+            method: 'PATCH',
+            body: JSON.stringify({ favorite: Boolean(item.favorite), albumId: item.albumId || '' })
+          });
+        } else if (dirHandle && item.fromDir) {
+          await saveDirMeta();
+        } else {
+          const { url, ...dbRecord } = item;
+          await dbPutMedia(dbRecord);
+        }
+      }
+
+      async function toggleFavorite(id) {
+        const item = userMedia.find(m => m.id === id);
+        if (!item) return;
+        item.favorite = !item.favorite;
+        await persistItemChange(item);
+        updateStatsAndCounts();
+        renderGallery();
+        if (lightboxItemId === id) updateLightboxHeader(item);
+      }
+
+      document.getElementById('btnLinkFolder').addEventListener('click', async () => {
+        if (dirHandle) {
+          dirHandle = null;
+          document.getElementById('folderBtnLabel').textContent = 'Папка диска';
+          await loadUserMedia();
+          showToast('Переключено на хранилище браузера');
+          return;
+        }
+        if (!window.showDirectoryPicker) {
+          showToast('Ваш браузер или окно предпросмотра не поддерживает прямой доступ к папке. Откройте сайт на GitHub Pages в Chrome/Edge.', 'error');
+          return;
+        }
+        try {
+          dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          document.getElementById('folderBtnLabel').textContent = dirHandle.name;
+          await loadUserMedia();
+          showToast(`Подключена папка «${dirHandle.name}» — без квоты браузера!`, 'success');
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            showToast('Доступ к папке недоступен в режиме предпросмотра. Откройте сайт через GitHub Pages.', 'error');
+          }
+        }
+      });
+
+      // --- Filter / Search / Sort Listeners ---
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.dataset.filter;
+          document.querySelectorAll('.filter-btn').forEach(b => {
+            if (b === btn) {
+              b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors bg-indigo-600 text-white whitespace-nowrap';
+            } else {
+              b.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-medium transition-colors bg-vault-surface text-slate-300 hover:text-white border border-vault-border whitespace-nowrap';
+            }
+          });
+          renderGallery();
+        });
+      });
+
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderGallery();
+      });
+
+      sortSelect.addEventListener('change', (e) => {
+        sortBy = e.target.value;
+        renderGallery();
+      });
+
+      btnViewGrid.addEventListener('click', () => {
+        viewMode = 'grid';
+        btnViewGrid.className = 'p-1.5 rounded-lg bg-vault-card text-white';
+        btnViewList.className = 'p-1.5 rounded-lg text-slate-400 hover:text-white';
+        renderGallery();
+      });
+
+      btnViewList.addEventListener('click', () => {
+        viewMode = 'list';
+        btnViewList.className = 'p-1.5 rounded-lg bg-vault-card text-white';
+        btnViewGrid.className = 'p-1.5 rounded-lg text-slate-400 hover:text-white';
+        renderGallery();
+      });
+
+      // --- Lightbox ---
+      const lightboxModal = document.getElementById('lightboxModal');
+      const lbMediaWrap = document.getElementById('lbMediaWrap');
+      const lbZoomBtn = document.getElementById('lbZoomBtn');
+      const lbFavBtn = document.getElementById('lbFavBtn');
+      const lbDownloadBtn = document.getElementById('lbDownloadBtn');
+      const lbAlbumSelect = document.getElementById('lbAlbumSelect');
+
+      async function loadUserAlbums() {
+        if (!currentUser) return;
+        if (useServer) {
+          try {
+            userAlbums = await apiFetch('/api/albums');
+          } catch (e) {
+            userAlbums = [];
+          }
+        } else {
+          const all = lsGet(ALBUMS_KEY, []);
+          userAlbums = all.filter(a => a.ownerId === currentUser.id);
+        }
+        renderAlbumsBar();
+      }
+
+      function renderAlbumsBar() {
+        const listEl = document.getElementById('albumsList');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        const makePill = (id, label, count, removable = false) => {
+          const wrap = document.createElement('div');
+          const isActive = activeAlbum === id;
+          wrap.className = `inline-flex items-center gap-1 rounded-xl text-xs font-medium transition-colors border ${
+            isActive
+              ? 'bg-indigo-600 text-white border-indigo-500'
+              : 'bg-vault-bg text-slate-300 hover:text-white border-vault-border'
+          }`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-3 py-1.5 flex items-center gap-1.5';
+          btn.textContent = `${label} (${count})`;
+          btn.addEventListener('click', () => {
+            activeAlbum = id;
+            renderAlbumsBar();
+            renderGallery();
+          });
+          wrap.appendChild(btn);
+
+          if (removable) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.title = 'Удалить альбом (файлы останутся в галерее)';
+            delBtn.className = 'pr-2 py-1.5 opacity-70 hover:opacity-100';
+            delBtn.innerHTML = '<i data-lucide="x" class="w-3 h-3"></i>';
+            delBtn.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              await deleteAlbum(id);
+            });
+            wrap.appendChild(delBtn);
+          }
+          listEl.appendChild(wrap);
+        };
+
+        makePill('all', 'Все', userMedia.length);
+        const noAlbumCount = userMedia.filter(m => !m.albumId).length;
+        makePill('none', 'Без альбома', noAlbumCount);
+
+        userAlbums.forEach(alb => {
+          const c = userMedia.filter(m => m.albumId === alb.id).length;
+          makePill(alb.id, alb.name, c, true);
+        });
+
+        // Sync upload & lightbox selects
+        const prevUploadVal = uploadAlbumSelect.value;
+        uploadAlbumSelect.innerHTML = '<option value="">Загружать: Без альбома</option>';
+        lbAlbumSelect.innerHTML = '<option value="" class="bg-vault-surface text-white">Без альбома</option>';
+        userAlbums.forEach(alb => {
+          const opt1 = document.createElement('option');
+          opt1.value = alb.id;
+          opt1.textContent = 'Альбом: ' + alb.name;
+          uploadAlbumSelect.appendChild(opt1);
+
+          const opt2 = document.createElement('option');
+          opt2.value = alb.id;
+          opt2.textContent = alb.name;
+          opt2.className = 'bg-vault-surface text-white';
+          lbAlbumSelect.appendChild(opt2);
+        });
+        if (userAlbums.some(a => a.id === prevUploadVal)) {
+          uploadAlbumSelect.value = prevUploadVal;
+        }
+        lucide.createIcons();
+      }
+
+      async function deleteAlbum(albumId) {
+        if (useServer) {
+          await apiFetch('/api/albums/' + albumId, { method: 'DELETE' });
+          userMedia.forEach(item => { if (item.albumId === albumId) item.albumId = ''; });
+        } else {
+          const all = lsGet(ALBUMS_KEY, []);
+          const filtered = all.filter(a => a.id !== albumId);
+          lsSet(ALBUMS_KEY, filtered);
+          for (const item of userMedia) {
+            if (item.albumId === albumId) {
+              item.albumId = '';
+              await persistItemChange(item);
+            }
+          }
+        }
+        if (activeAlbum === albumId) activeAlbum = 'all';
+        await loadUserAlbums();
+        updateStatsAndCounts();
+        renderGallery();
+        showToast('Альбом удалён (файлы сохранены в общей галерее)');
+      }
+
+      const albumModal = document.getElementById('albumModal');
+      const albumForm = document.getElementById('albumForm');
+      const albumNameInput = document.getElementById('albumNameInput');
+
+      document.getElementById('btnNewAlbum').addEventListener('click', () => {
+        albumNameInput.value = '';
+        albumModal.classList.remove('hidden');
+        albumNameInput.focus();
+      });
+      document.getElementById('albumCancelBtn').addEventListener('click', () => {
+        albumModal.classList.add('hidden');
+      });
+      albumForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const name = albumNameInput.value.trim();
+        if (!name) return;
+        let newAlb;
+        if (useServer) {
+          newAlb = await apiFetch('/api/albums', { method: 'POST', body: JSON.stringify({ name }) });
+        } else {
+          const all = lsGet(ALBUMS_KEY, []);
+          newAlb = {
+            id: 'alb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            ownerId: currentUser.id,
+            name,
+            createdAt: Date.now()
+          };
+          all.push(newAlb);
+          lsSet(ALBUMS_KEY, all);
+        }
+        albumModal.classList.add('hidden');
+        activeAlbum = newAlb.id;
+        await loadUserAlbums();
+        uploadAlbumSelect.value = newAlb.id;
+        renderGallery();
+        showToast(`Альбом «${name}» создан`, 'success');
+      });
+
+      lbAlbumSelect.addEventListener('change', async (e) => {
+        if (!lightboxItemId) return;
+        const item = userMedia.find(m => m.id === lightboxItemId);
+        if (!item) return;
+        item.albumId = e.target.value;
+        await persistItemChange(item);
+        updateStatsAndCounts();
+        renderGallery();
+        showToast('Альбом обновлён', 'success');
+      });
+
+      function updateLightboxHeader(item) {
+        document.getElementById('lbTitle').textContent = item.name;
+        const res = item.width && item.height ? `${item.width} × ${item.height} px • ` : '';
+        document.getElementById('lbMeta').textContent = `${res}${formatBytes(item.size)} • ${item.mimeType} • Оригинал без сжатия`;
+        lbDownloadBtn.href = item.downloadUrl || item.url;
+        lbDownloadBtn.download = item.name;
+        lbFavBtn.className = `p-2 rounded-xl bg-white/10 hover:bg-white/20 transition-colors ${item.favorite ? 'text-rose-400' : 'text-white'}`;
+        lbAlbumSelect.value = item.albumId || '';
+      }
+
+      function openLightbox(id) {
+        const item = userMedia.find(m => m.id === id);
+        if (!item) return;
+        lightboxItemId = id;
+        isZoomed = false;
+        updateLightboxHeader(item);
+        lbMediaWrap.innerHTML = '';
+
+        if (item.kind === 'image') {
+          lbZoomBtn.classList.remove('hidden');
+          const img = document.createElement('img');
+          img.src = item.url;
+          img.alt = item.name;
+          img.className = 'max-w-full max-h-[82vh] object-contain rounded-lg cursor-zoom-in select-none';
+          img.addEventListener('click', toggleZoom);
+          lbMediaWrap.appendChild(img);
+        } else {
+          lbZoomBtn.classList.add('hidden');
+          const vid = document.createElement('video');
+          vid.src = item.url;
+          vid.controls = true;
+          vid.autoplay = true;
+          vid.playsInline = true;
+          vid.className = 'max-w-full max-h-[82vh] rounded-lg bg-black';
+          lbMediaWrap.appendChild(vid);
+        }
+
+        lightboxModal.classList.remove('hidden');
+        lucide.createIcons();
+      }
+
+      function toggleZoom() {
+        const img = lbMediaWrap.querySelector('img');
+        if (!img) return;
+        isZoomed = !isZoomed;
+        if (isZoomed) {
+          img.classList.add('zoomed-image');
+        } else {
+          img.classList.remove('zoomed-image');
+        }
+      }
+
+      function closeLightbox() {
+        const vid = lbMediaWrap.querySelector('video');
+        if (vid) vid.pause();
+        lbMediaWrap.innerHTML = '';
+        lightboxItemId = null;
+        lightboxModal.classList.add('hidden');
+      }
+
+      function navigateLightbox(dir) {
+        const items = getFilteredMedia();
+        if (!items.length || !lightboxItemId) return;
+        const idx = items.findIndex(m => m.id === lightboxItemId);
+        if (idx === -1) return;
+        const nextIdx = (idx + dir + items.length) % items.length;
+        openLightbox(items[nextIdx].id);
+      }
+
+      lbZoomBtn.addEventListener('click', toggleZoom);
+      lbFavBtn.addEventListener('click', () => { if (lightboxItemId) toggleFavorite(lightboxItemId); });
+      document.getElementById('lbDeleteBtn').addEventListener('click', () => { if (lightboxItemId) promptDelete(lightboxItemId); });
+      document.getElementById('lbCloseBtn').addEventListener('click', closeLightbox);
+      document.getElementById('lbPrevBtn').addEventListener('click', () => navigateLightbox(-1));
+      document.getElementById('lbNextBtn').addEventListener('click', () => navigateLightbox(1));
+
+      document.addEventListener('keydown', (e) => {
+        if (lightboxModal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowLeft') navigateLightbox(-1);
+        if (e.key === 'ArrowRight') navigateLightbox(1);
+      });
+
+      // --- Delete Confirmation Modal ---
+      const confirmModal = document.getElementById('confirmModal');
+      function promptDelete(id) {
+        const item = userMedia.find(m => m.id === id);
+        if (!item) return;
+        pendingDeleteId = id;
+        document.getElementById('confirmFileName').textContent = item.name;
+        confirmModal.classList.remove('hidden');
+      }
+      document.getElementById('confirmCancelBtn').addEventListener('click', () => {
+        pendingDeleteId = null;
+        confirmModal.classList.add('hidden');
+      });
+      document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+        if (!pendingDeleteId) return;
+        const idToDelete = pendingDeleteId;
+        pendingDeleteId = null;
+        confirmModal.classList.add('hidden');
+
+        const itemToDel = userMedia.find(m => m.id === idToDelete);
+        if (lightboxItemId === idToDelete) closeLightbox();
+        if (useServer) {
+          await apiFetch('/api/media/' + idToDelete, { method: 'DELETE' });
+        } else if (dirHandle && itemToDel && itemToDel.fromDir) {
+          const uDir = await getUserDirHandle();
+          await uDir.removeEntry(itemToDel.name);
+          userMedia = userMedia.filter(m => m.id !== idToDelete);
+          await saveDirMeta();
+        } else {
+          await dbDeleteMedia(idToDelete);
+        }
+        await loadUserMedia();
+        showToast('Файл удалён');
+      });
+
+      // --- Server Config Modal ---
+      const serverModal = document.getElementById('serverModal');
+      const serverUrlInput = document.getElementById('serverUrlInput');
+      document.getElementById('btnConfigServer').addEventListener('click', () => {
+        serverUrlInput.value = serverUrl || '';
+        serverModal.classList.remove('hidden');
+      });
+      document.getElementById('serverCancelBtn').addEventListener('click', () => serverModal.classList.add('hidden'));
+      document.getElementById('serverResetBtn').addEventListener('click', () => {
+        serverUrl = '';
+        useServer = false;
+        authToken = '';
+        lsSet(SERVER_URL_KEY, '');
+        lsSet(SERVER_TOKEN_KEY, '');
+        serverModal.classList.add('hidden');
+        updateServerModeUI();
+        showToast('Включён локальный режим');
+      });
+      document.getElementById('serverForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = serverUrlInput.value.trim().replace(/\/+$/, '');
+        if (val && !val.startsWith('https://')) {
+          showToast('Используйте защищённый адрес https://...', 'error');
+          return;
+        }
+        serverUrl = val;
+        useServer = Boolean(val);
+        lsSet(SERVER_URL_KEY, serverUrl);
+        serverModal.classList.add('hidden');
+        updateServerModeUI();
+        showToast(useServer ? 'Сервер подключён. Войдите или зарегистрируйтесь.' : 'Включён локальный режим', 'success');
+      });
+      document.getElementById('btnSyncNow').addEventListener('click', async () => {
+        await loadUserAlbums();
+        await loadUserMedia();
+        showToast('Галерея синхронизирована', 'success');
+      });
+
+      // --- Init ---
+      async function init() {
+        db = await openDB();
+        updateServerModeUI();
+        if (useServer && authToken) {
+          try {
+            const data = await apiFetch('/api/auth/me');
+            if (data.user) {
+              await enterGallery(data.user);
+              return;
+            }
+          } catch (e) {
+            authToken = '';
+            lsSet(SERVER_TOKEN_KEY, '');
+          }
+        } else if (!useServer) {
+          const sess = lsGet(SESSION_KEY, null);
+          if (sess && sess.userId) {
+            const users = lsGet(USERS_KEY, []);
+            const found = users.find(u => u.id === sess.userId);
+            if (found) {
+              await enterGallery(found);
+              return;
+            }
+          }
+        }
+        lucide.createIcons();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
