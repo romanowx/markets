@@ -172,22 +172,30 @@ app.post('/api/media', authMiddleware, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Файл не получен' });
 
   const id = 'med_' + crypto.randomUUID();
-  const kind = (req.file.mimetype || '').startsWith('video/') ? 'video' : 'image';
+  const originalName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+  const ext = (path.extname(originalName).slice(1) || '').toLowerCase();
+  const videoExts = new Set(['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', 'ogv', 'ts', 'flv', 'wmv', 'mpg', 'mpeg']);
+  const isVid = (req.file.mimetype || '').startsWith('video/') || req.body.kind === 'video' || videoExts.has(ext);
+  const kind = isVid ? 'video' : 'image';
+  let mimeType = req.file.mimetype || '';
+  if (!mimeType || mimeType === 'application/octet-stream') {
+    const mimeMap = { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo', '3gp': 'video/3gpp' };
+    mimeType = mimeMap[ext] || (isVid ? 'video/mp4' : 'image/jpeg');
+  }
   const albumId = String(req.body.albumId || '');
   const width = Number(req.body.width || 0);
   const height = Number(req.body.height || 0);
   const duration = Number(req.body.duration || 0);
   const createdAt = Date.now();
-  const originalName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
 
   db.prepare(`
     INSERT INTO media (id, owner_id, album_id, original_name, stored_name, kind, mime_type, size, width, height, duration, favorite, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-  `).run(id, req.user.id, albumId, originalName, req.file.filename, kind, req.file.mimetype, req.file.size, width, height, duration, createdAt);
+  `).run(id, req.user.id, albumId, originalName, req.file.filename, kind, mimeType, req.file.size, width, height, duration, createdAt);
 
   res.json({
     id, ownerId: req.user.id, albumId, name: originalName, kind,
-    mimeType: req.file.mimetype, size: req.file.size, width, height, duration,
+    mimeType, size: req.file.size, width, height, duration,
     favorite: false, createdAt
   });
 });

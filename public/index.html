@@ -330,6 +330,9 @@
         <select id="lbAlbumSelect" title="Альбом" class="hidden sm:block px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs text-white focus:outline-none">
           <option value="" class="bg-vault-surface text-white">Без альбома</option>
         </select>
+        <button type="button" id="lbLoopBtn" title="Повтор видео по кругу" class="hidden p-2 rounded-xl bg-indigo-600 text-white transition-colors">
+          <i data-lucide="repeat" class="w-4 h-4"></i>
+        </button>
         <button type="button" id="lbZoomBtn" title="Масштаб 100%" class="hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors">
           <i data-lucide="zoom-in" class="w-4 h-4"></i>
         </button>
@@ -477,6 +480,23 @@
       let lightboxItemId = null;
       let pendingDeleteId = null;
       let isZoomed = false;
+      let isVideoLoop = lsGet('luminavault_video_loop_v1', true);
+
+      const VIDEO_EXTS = ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', 'ogv', 'ts', 'flv', 'wmv', 'mpg', 'mpeg'];
+      const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'svg', 'avif', 'tiff', 'tif', 'raw', 'dng'];
+
+      function getExt(name) {
+        return (String(name || '').split('.').pop() || '').toLowerCase();
+      }
+      function isVideoFile(name, mime) {
+        if (mime && String(mime).startsWith('video/')) return true;
+        return VIDEO_EXTS.includes(getExt(name));
+      }
+      function isImageFile(name, mime) {
+        if (isVideoFile(name, mime)) return false;
+        if (mime && String(mime).startsWith('image/')) return true;
+        return IMAGE_EXTS.includes(getExt(name));
+      }
 
       // --- Safe localStorage helpers ---
       function lsGet(key, fallback) {
@@ -885,13 +905,13 @@
         for await (const entry of uDir.values()) {
           if (entry.kind !== 'file' || entry.name === '.luminavault_meta.json') continue;
           const file = await entry.getFile();
-          if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) continue;
+          if (!isImageFile(entry.name, file.type) && !isVideoFile(entry.name, file.type)) continue;
           const m = metaMap[entry.name] || {};
           list.push({
             id: m.id || ('dir_' + entry.name),
             ownerId: currentUser.id,
             name: entry.name,
-            kind: file.type.startsWith('video/') ? 'video' : 'image',
+            kind: isVideoFile(entry.name, file.type) ? 'video' : 'image',
             mimeType: file.type,
             size: file.size,
             width: m.width || 0,
@@ -932,6 +952,7 @@
             const tok = encodeURIComponent(authToken);
             userMedia = rows.map(rec => ({
               ...rec,
+              kind: isVideoFile(rec.name, rec.mimeType) ? 'video' : 'image',
               fromServer: true,
               url: `${apiBase()}/api/media/${rec.id}/file?token=${tok}`,
               downloadUrl: `${apiBase()}/api/media/${rec.id}/file?download=1&token=${tok}`
@@ -974,8 +995,8 @@
       // --- Lossless File Upload (Original Blob) ---
       function extractMetadata(file) {
         return new Promise((resolve) => {
-          const isVideo = file.type.startsWith('video/');
-          const isImage = file.type.startsWith('image/');
+          const isVideo = isVideoFile(file.name, file.type);
+          const isImage = isImageFile(file.name, file.type);
           const tempUrl = URL.createObjectURL(file);
 
           if (isImage) {
@@ -1013,7 +1034,7 @@
 
       async function handleFiles(fileList) {
         if (!currentUser || !fileList || !fileList.length) return;
-        const files = Array.from(fileList).filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
+        const files = Array.from(fileList).filter(f => isImageFile(f.name, f.type) || isVideoFile(f.name, f.type));
         if (!files.length) {
           showToast('Выберите файлы изображений или видео', 'error');
           return;
@@ -1052,6 +1073,7 @@
             if (useServer) {
               const fd = new FormData();
               fd.append('file', file);
+              fd.append('kind', meta.kind);
               fd.append('albumId', uploadAlbumSelect.value || '');
               fd.append('width', String(meta.width || 0));
               fd.append('height', String(meta.height || 0));
@@ -1329,6 +1351,14 @@
       const lightboxModal = document.getElementById('lightboxModal');
       const lbMediaWrap = document.getElementById('lbMediaWrap');
       const lbZoomBtn = document.getElementById('lbZoomBtn');
+      const lbLoopBtn = document.getElementById('lbLoopBtn');
+
+      function updateLoopBtnUI() {
+        lbLoopBtn.className = isVideoLoop
+          ? 'p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition-colors'
+          : 'p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 transition-colors';
+        lbLoopBtn.title = isVideoLoop ? 'Повтор видео: ВКЛ (бесконечно)' : 'Повтор видео: ВЫКЛ';
+      }
       const lbFavBtn = document.getElementById('lbFavBtn');
       const lbDownloadBtn = document.getElementById('lbDownloadBtn');
       const lbAlbumSelect = document.getElementById('lbAlbumSelect');
@@ -1510,6 +1540,7 @@
 
         if (item.kind === 'image') {
           lbZoomBtn.classList.remove('hidden');
+          lbLoopBtn.classList.add('hidden');
           const img = document.createElement('img');
           img.src = item.url;
           img.alt = item.name;
@@ -1518,10 +1549,13 @@
           lbMediaWrap.appendChild(img);
         } else {
           lbZoomBtn.classList.add('hidden');
+          lbLoopBtn.classList.remove('hidden');
+          updateLoopBtnUI();
           const vid = document.createElement('video');
           vid.src = item.url;
           vid.controls = true;
           vid.autoplay = true;
+          vid.loop = isVideoLoop;
           vid.playsInline = true;
           vid.className = 'max-w-full max-h-[82vh] rounded-lg bg-black';
           lbMediaWrap.appendChild(vid);
@@ -1560,6 +1594,14 @@
       }
 
       lbZoomBtn.addEventListener('click', toggleZoom);
+      lbLoopBtn.addEventListener('click', () => {
+        isVideoLoop = !isVideoLoop;
+        lsSet('luminavault_video_loop_v1', isVideoLoop);
+        updateLoopBtnUI();
+        const vid = lbMediaWrap.querySelector('video');
+        if (vid) vid.loop = isVideoLoop;
+        showToast(isVideoLoop ? 'Повтор видео включён (бесконечно)' : 'Повтор видео выключен');
+      });
       lbFavBtn.addEventListener('click', () => { if (lightboxItemId) toggleFavorite(lightboxItemId); });
       document.getElementById('lbDeleteBtn').addEventListener('click', () => { if (lightboxItemId) promptDelete(lightboxItemId); });
       document.getElementById('lbCloseBtn').addEventListener('click', closeLightbox);
